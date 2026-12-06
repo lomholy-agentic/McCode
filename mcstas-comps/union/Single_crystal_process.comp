@@ -1166,6 +1166,11 @@ SHARE
         x = 1 + log (u + (1 - u) * exp (-slope)) / slope;
       else
         x = log1p (u * expm1 (slope)) / slope;
+      // rand01 () can return 0 or 1, where the inverse above can be infinite
+      if (!(x <= 1))
+        x = 1;
+      if (!(x >= 0))
+        x = 0;
       r = T[j].r_lo + (i_node + x) * T[j].r_step;
     } else
       do {
