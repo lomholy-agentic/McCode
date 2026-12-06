@@ -1,11 +1,96 @@
 {
   "branch_name": "fn-4-sphere-parametrisation-of-ewald",
+  "completion_review_status": "unknown",
+  "completion_reviewed_at": null,
   "created_at": "2026-12-05T23:20:50.784106Z",
+  "default_impl": null,
+  "default_review": null,
+  "default_sync": null,
   "depends_on_epics": [],
   "id": "fn-4-sphere-parametrisation-of-ewald",
+  "impl_review_rounds": {
+    "fn-4-sphere-parametrisation-of-ewald.1": 1
+  },
   "next_task": 1,
+  "plan_review_rounds": 0,
   "plan_review_status": "unknown",
   "plan_reviewed_at": null,
+  "review_attempts": [
+    {
+      "artifact_sha256": "0b0c63510e57b81c6caa7150235f1d91b3571214dcaa66120204f598fdf5f331",
+      "backend": "claude",
+      "base_sha": "c38402256095143fc1b2e56b34a0ba3ce7700a5e",
+      "counter_kind": "impl",
+      "effort": "high",
+      "failure_class": null,
+      "finalized": {
+        "digest": "complete",
+        "receipt": "complete",
+        "status": "not_applicable"
+      },
+      "findings_digest": {
+        "backend": "claude",
+        "digest_truncated": false,
+        "items": [
+          {
+            "chainRoot": "finding-2aeb01407f33c02e2e6943724076db06",
+            "classification": "introduced",
+            "findingId": "finding-2aeb01407f33c02e2e6943724076db06",
+            "firstSeenThisRound": true,
+            "severity": "P1",
+            "status": "open"
+          },
+          {
+            "chainRoot": "finding-9ff3ca18878d77fffad5fd7f2413f3e5",
+            "classification": "introduced",
+            "findingId": "finding-9ff3ca18878d77fffad5fd7f2413f3e5",
+            "firstSeenThisRound": true,
+            "severity": "P1",
+            "status": "open"
+          },
+          {
+            "chainRoot": "finding-76d943ab8ef2431d48f8ca36544b46ce",
+            "classification": "introduced",
+            "findingId": "finding-76d943ab8ef2431d48f8ca36544b46ce",
+            "firstSeenThisRound": true,
+            "severity": "P3",
+            "status": "open"
+          },
+          {
+            "chainRoot": "finding-a372e4ae6aba85138705fb69b78b9ac4",
+            "classification": "introduced",
+            "findingId": "finding-a372e4ae6aba85138705fb69b78b9ac4",
+            "firstSeenThisRound": true,
+            "severity": "P3",
+            "status": "open"
+          }
+        ],
+        "reviewKind": "implementation"
+      },
+      "forced": false,
+      "hash_epoch": 0,
+      "head_sha": "3d8e7c3afa740336db00f35cae446226cc5fd132",
+      "head_sha_observed": true,
+      "kind": "impl",
+      "model": "claude-opus-5-5",
+      "outcome": "verdict",
+      "output_bytes": 5325,
+      "output_sha256": "6e0f34a62b09302876cb8b51c0471a649f42e86bd05b29bdd010dbbe3b899bb5",
+      "reservation_id": "8994756e58694f1eb2cf03b78937bbbb",
+      "round_consumed": true,
+      "scope": "impl:fn-4-sphere-parametrisation-of-ewald.1",
+      "superseded_by": null,
+      "task": "fn-4-sphere-parametrisation-of-ewald.1",
+      "timestamp": "2026-12-06T00:42:01.696480Z",
+      "verdict": "NEEDS_WORK"
+    }
+  ],
+  "review_hash_epoch": {},
+  "review_pending_rounds": {},
+  "review_reservations": {},
+  "review_transport_failures": {
+    "impl:fn-4-sphere-parametrisation-of-ewald.1": 0
+  },
   "spec_path": ".flow/specs/fn-4-sphere-parametrisation-of-ewald.md",
   "status": "open",
   "title": "Sphere parametrisation of Ewald intersection in Single_crystal_process",
@@ -20,5 +105,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-12-05T23:53:35.625738Z"
+  "updated_at": "2026-12-06T00:42:01.700736Z"
 }
