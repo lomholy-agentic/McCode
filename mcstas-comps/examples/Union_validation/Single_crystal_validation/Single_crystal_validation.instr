@@ -48,7 +48,6 @@
 * y_rotation_process: [deg] Rotates crystal process (crystal orientation), y
 * geometry_interact: [deg] Rotates crystal process (crystal orientation), z
 * PG: [ ] Sample PG-mode                      
-* powder: [] Sample powder-mode      
 *
 * %End
 *******************************************************************************/
@@ -63,7 +62,7 @@ DEFINE INSTRUMENT Single_crystal_validation(
   x_rotation_geometry=0, y_rotation_geometry=0,
   x_rotation_geometry_ref=0, y_rotation_geometry_ref=0,
   x_rotation_process=0, y_rotation_process=0,
-  geometry_interact=0 ,PG=0, powder=0)
+  geometry_interact=0 ,PG=0)
 
 USERVARS
 %{
@@ -80,7 +79,7 @@ COMPONENT Single_crystal_test_process = Single_crystal_process(
           ax = 3.8186, ay = 0,      az = 0,
           bx = 0,      by = 3.8843, bz = 0,
           cx = 0,      cy = 0,      cz = 11.6777,
-          reflections=material_data_file, barns=0, packing_factor=1, powder=powder,PG=PG)
+          reflections=material_data_file, barns=0, packing_factor=1, PG=PG)
 AT (0,0,0) ABSOLUTE
 ROTATED (x_rotation_process, y_rotation_process, 0) ABSOLUTE
 
@@ -148,7 +147,7 @@ COMPONENT sample = Single_crystal(
           cx = 0,      cy = 0,      cz = 11.6777,
           reflections="YBaCuO.lau",
 	  order=10000,barns=0,
-          powder=powder,PG=PG)
+          PG=PG)
 WHEN (comp_select == 2)
 AT (0,0,0.10) RELATIVE slit
 ROTATED (x_rotation_geometry_ref,y_rotation_geometry_ref,0) RELATIVE slit

@@ -40,7 +40,7 @@
 * packing_factor: [1]  How dense is the material compared to optimal 0-1
 * interact_fraction: [1] How large a part of the scattering events should use this process 0-1 (sum of all processes in material = 1)
 * delta_d_d: [1] Lattice spacing variance, gaussian RMS
-* mosaic: [arc minutes] Crystal mosaic (isotropic), gaussian FWHM. Puts the crystal in the isotropic mosaic model state, thus disregarding other mosaicity parameters.
+* mosaic: [arc minutes] Crystal mosaic (isotropic), gaussian FWHM. Puts the crystal in the isotropic mosaic model state, thus disregarding other mosaicity parameters. mosaic=1e8 gives a powder (Debye-Scherrer cones).
 * mosaic_a: [arc minutes]                                 Horizontal (rotation around lattice vector a) mosaic (anisotropic), gaussian RMS. Put the crystal in the anisotropic crystal vector state. I.e. model mosaicity through rotation around the crystal lattice vectors. Has precedence over in-plane mosaic model.
 * mosaic_b: [arc minutes]                                 Vertical (rotation around lattice vector b) mosaic (anisotropic), gaussian RMS.
 * mosaic_c: [arc minutes]                                 Out-of-plane (Rotation around lattice vector c) mosaic (anisotropic), gaussian RMS
@@ -64,7 +64,6 @@
 * RX: [m]                                                 Radius of lattice curvature along X. flat when 0.
 * RY: [m]                                                 Radius of lattice curvature along Y. flat when 0.
 * RZ: [m]                                                 Radius of lattice curvature along Z. flat when 0.
-* powder: [1]                                             Flag to indicate powder mode, for simulation of Debye-Scherrer cones via random crystallite orientation. A powder texture can be approximated with 0
 * PG: [1]                                                 Flag to indicate "Pyrolytic Graphite" mode, only meaningful with choice of Graphite.lau, models PG crystal. A powder texture can be approximated with 0
 * init:              [string]    Deprecated and unused. Accepted so that instruments written for McStas/McXtrace 3.8.7 and earlier, which name the Union_init component here, still compile.
 *
@@ -85,7 +84,7 @@ SETTING PARAMETERS(string reflections=0, delta_d_d=1e-4,
             ax = 0, ay = 0, az = 0,
             bx = 0, by = 0, bz = 0,
             cx = 0, cy = 0, cz = 0,
-	    aa=0, bb=0, cc=0, order=0, RX=0, RY=0, RZ=0, powder=0, PG=0,
+	    aa=0, bb=0, cc=0, order=0, RX=0, RY=0, RZ=0, PG=0,
             interact_fraction=-1, packing_factor=1, string init="")
 
 
@@ -959,23 +958,7 @@ SHARE
     return j;
   }
 
-  /* Functions for "reorientation", powder and PG modes */
-  /* Powder, forward */
-  void
-  randrotate_union (double* nx, double* ny, double* nz, double a, double b, double c) {
-    double x1, y1, z1, x2, y2, z2;
-    rotate (x1, y1, z1, *nx, *ny, *nz, a, 1, 0, 0); /* <1> = rot(<n>,a) */
-    rotate (x2, y2, z2, x1, y1, z1, b, 0, 1, 0);    /* <2> = rot(<1>,b) */
-    rotate (*nx, *ny, *nz, x2, y2, z2, c, 0, 0, 1); /* <n> = rot(<2>,c) */
-  }
-  /* Powder, back */
-  void
-  randderotate_union (double* nx, double* ny, double* nz, double a, double b, double c) {
-    double x1, y1, z1, x2, y2, z2;
-    rotate (x1, y1, z1, *nx, *ny, *nz, -c, 0, 0, 1);
-    rotate (x2, y2, z2, x1, y1, z1, -b, 0, 1, 0);
-    rotate (*nx, *ny, *nz, x2, y2, z2, -a, 1, 0, 0);
-  }
+  /* Functions for "reorientation" and PG mode */
   /* PG, forward */
   void
   PGrotate_union (double* nx, double* ny, double* nz, double a, double csx, double csy, double csz) {
@@ -1008,10 +991,7 @@ SHARE
 
     // Avoid duplicates of output parameters and setting parameters in naming
     double PG_setting;     // 0 if PG mode is diabled, 1 if enabled. Values between apporximates texture?
-    double powder_setting; // 0 if powder mode is disabled, 1 if enabled. Values between approximates texture?
-    double Alpha;          // random angle between 0 and 2*Pi*powder
-    double Beta;           // random angle between -Pi/2 and Pi/2
-    double Gamma;          // random angle between -Pi and Pi
+    double Alpha;          // random PG rotation angle between 0 and 2*Pi
 
     struct hkl_info_struct_union* hkl_info_storage; // struct containing all necessary info for SC
     double pack;                                    // packing factor
@@ -1032,17 +1012,6 @@ SHARE
     // Taken from Single_crystal and changed hkl_info to a pointer.
     // The split optimization is less useful here than normally
 
-    if (data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->powder_setting) {
-      // orientation of crystallite is random
-      data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->Alpha
-          = randpm1 () * PI * data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->powder_setting;
-      data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->Beta = randpm1 () * PI / 2;
-      data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->Gamma = randpm1 () * PI;
-
-      randrotate_union (&kix, &kiy, &kiz, data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->Alpha,
-                        data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->Beta,
-                        data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->Gamma);
-    }
     if (data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->PG_setting) {
       // orientation of crystallite is random
       data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->Alpha
@@ -1096,7 +1065,7 @@ SHARE
 
     // printf("Single crystal process returned coh_xlen = %E \n",coh_xlen);
     *my = coh_xlen * data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->pack;
-    // Probably need to rotate back from Powder/PG/curvature mode, as another process than this one could be selected. Would just need to send the used rotation
+    // Probably need to rotate back from PG/curvature mode, as another process than this one could be selected. Would just need to send the used rotation
     // parameters to the process to repeat that rotation.
 
     return 1;
@@ -1220,12 +1189,6 @@ SHARE
     k_final[1] = L[i].u1y * kfx + L[i].u2y * kfy + L[i].u3y * kfz;
     k_final[2] = L[i].u1z * kfx + L[i].u2z * kfy + L[i].u3z * kfz;
 
-    if (data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->powder_setting) {
-      // orientation of crystallite is no longer random
-      randderotate_union (&k_final[0], &k_final[1], &k_final[2], data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->Alpha,
-                          data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->Beta,
-                          data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->Gamma);
-    }
     if (data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->PG_setting) {
       // orientation of crystallite is longer random
       PGderotate_union (&k_final[0], &k_final[1], &k_final[2], data_transfer.pointer_to_a_Single_crystal_physics_storage_struct->Alpha, hkl_info->csx,
@@ -1328,20 +1291,6 @@ INITIALIZE
   printf ("Single_crystal: %s: Vc=%g [Angs] sigma_abs=%g [barn] sigma_inc=%g [barn] reflections=%s\n", NAME_CURRENT_COMP, hkl_info_union.V0,
           hkl_info_union.sigma_a, hkl_info_union.sigma_i, reflections&& strlen (reflections) ? reflections : "NULL");
 
-  if (powder && PG)
-    exit (fprintf (stderr,
-                   "Single_crystal_process: %s: powder and PG modes can not be used together!\n"
-                   "ERROR           Please use EITHER powder or PG mode.\n",
-                   NAME_CURRENT_COMP));
-
-  if (powder && !(order == 1)) {
-    fprintf (stderr,
-             "Single_crystal_process: %s: powder mode means implicit choice of no multiple scattering!\n"
-             "WARNING setting order=1\n",
-             NAME_CURRENT_COMP);
-    order = 1;
-  }
-
   if (PG && !(order == 1)) {
     fprintf (stderr,
              "Single_crystal_process: %s: PG mode means implicit choice of no multiple scattering!\n"
@@ -1351,12 +1300,6 @@ INITIALIZE
   }
 
   // Temporary errors untill these features are either added or removed from input
-
-  if (powder)
-    exit (fprintf (stderr,
-                   "Single_crystal_process: %s: powder mode not supported yet!\n"
-                   "ERROR           Please disable powder mode.\n",
-                   NAME_CURRENT_COMP));
 
   if (PG)
     exit (fprintf (stderr,
@@ -1373,7 +1316,6 @@ INITIALIZE
   // Initialize done in the component
   // Added for single crystal
   Single_crystal_storage.PG_setting = PG;
-  Single_crystal_storage.powder_setting = powder;
   Single_crystal_storage.barns_setting = hkl_info_union.flag_barns;
   Single_crystal_storage.pack = packing_factor;
   Single_crystal_storage.hkl_info_storage = &hkl_info_union;
