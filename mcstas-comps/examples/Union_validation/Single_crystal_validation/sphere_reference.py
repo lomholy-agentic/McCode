@@ -16,7 +16,7 @@ finite values, and prints refl across 2 ki = tau. It also checks that the sample
 psi of q around ki (within 5%) match the shell density.
 Part 2 compares the total Bragg cross-section for Al (structure factors from
 ncrystal_ncmat2hkl, delta_d_d = 1e-9 as NCrystal has none) with NCrystal's
-crossSection.
+crossSection, and mosaic = 1e8 with NCrystal's polycrystal.
 Needs cc, ncrystal-config, numpy, scipy and NCrystal; runs for a few minutes.
 """
 import os
@@ -374,6 +374,14 @@ def part2(exe, tmp):
             nc_xs = xs * n_density * 100  # 1/cm -> 1/m
             print(f"{mos:>8g}' {two_theta:8.1f} {c_xs:12.6g} {nc_xs:12.6g} {c_xs / nc_xs:8.4f}")
             failed = failed or not abs(c_xs / nc_xs - 1) <= 0.01
+    # mosaic = 1e8 arcmin against NCrystal's polycrystal (no mos)
+    powder = NC.createScatter("stdlib::Al_sg225.ncmat;comp=bragg")
+    for lam in (2.0, 3.0, 4.0):
+        kv = 2 * np.pi / lam * np.array([0.3, 0.5, 0.8]) / np.linalg.norm([0.3, 0.5, 0.8])
+        c_xs = float(run_driver(exe, f"total {lau} 1e-9 1e8 " + " ".join(f"{float(v):.17g}" for v in kv) + "\n")[-1])
+        nc_xs = powder.crossSection(NC.wl2ekin(lam), (0, 0, 1)) * n_density * 100
+        print(f"{'1e8':>8s}' lambda {lam:.1f} {c_xs:12.6g} {nc_xs:12.6g} {c_xs / nc_xs:8.4f}  (NCrystal polycrystal)")
+        failed = failed or not abs(c_xs / nc_xs - 1) <= 0.01
     return failed
 
 
