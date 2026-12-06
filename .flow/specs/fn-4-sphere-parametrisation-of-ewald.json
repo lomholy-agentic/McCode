@@ -9,7 +9,8 @@
   "depends_on_epics": [],
   "id": "fn-4-sphere-parametrisation-of-ewald",
   "impl_review_rounds": {
-    "fn-4-sphere-parametrisation-of-ewald.1": 0
+    "fn-4-sphere-parametrisation-of-ewald.1": 0,
+    "fn-4-sphere-parametrisation-of-ewald.2": 0
   },
   "next_task": 1,
   "plan_review_rounds": 0,
@@ -151,15 +152,75 @@
       "task": "fn-4-sphere-parametrisation-of-ewald.1",
       "timestamp": "2026-12-06T01:08:06.008051Z",
       "verdict": "SHIP"
+    },
+    {
+      "artifact_sha256": "fbd26435c078467598d09cab6975629aabcdde2c6c7b0c92a88ee4bc36da3004",
+      "backend": "claude",
+      "base_sha": "bc10938f4e52f060ce7f1fc74dbc67cbad23d105",
+      "counter_kind": "impl",
+      "effort": "high",
+      "failure_class": null,
+      "finalized": {
+        "digest": "complete",
+        "receipt": "complete",
+        "status": "not_applicable"
+      },
+      "forced": false,
+      "hash_epoch": 0,
+      "head_sha": "ef2e4f42a882d216a0ea54e4aa12c7eaf3833762",
+      "head_sha_observed": true,
+      "kind": "impl",
+      "model": "claude-opus-5-5",
+      "outcome": "verdict",
+      "output_bytes": 5457,
+      "output_sha256": "142453c45a77dfb2d8df0b53a4902a0f020a61ac71ae511c557c766771d23b73",
+      "reservation_id": "c8aa7ba62c3748608b2281b8663e9701",
+      "round_consumed": true,
+      "scope": "impl:fn-4-sphere-parametrisation-of-ewald.2",
+      "superseded_by": null,
+      "task": "fn-4-sphere-parametrisation-of-ewald.2",
+      "timestamp": "2026-12-06T07:28:21.070105Z",
+      "verdict": "NEEDS_WORK"
+    },
+    {
+      "artifact_sha256": "7bbb1b41c06b0cd8c1e238cad709e4041cb3c9d756936598a198ac9b3afe7805",
+      "backend": "claude",
+      "base_sha": "bc10938f4e52f060ce7f1fc74dbc67cbad23d105",
+      "counter_kind": "impl",
+      "effort": "high",
+      "failure_class": null,
+      "finalized": {
+        "digest": "complete",
+        "receipt": "complete",
+        "status": "not_applicable"
+      },
+      "forced": false,
+      "hash_epoch": 0,
+      "head_sha": "7100715d692b69fe3710b371eab1823333e05c5a",
+      "head_sha_observed": true,
+      "kind": "impl",
+      "model": "claude-opus-5-5",
+      "outcome": "verdict",
+      "output_bytes": 3737,
+      "output_sha256": "ec1f21a61da169bcf4104fe692288186dcaf795e0405420e241c347f9877c268",
+      "reservation_id": "33d9294c433b48159f07d47250c2410a",
+      "round_consumed": true,
+      "scope": "impl:fn-4-sphere-parametrisation-of-ewald.2",
+      "superseded_by": null,
+      "task": "fn-4-sphere-parametrisation-of-ewald.2",
+      "timestamp": "2026-12-06T07:32:50.363296Z",
+      "verdict": "SHIP"
     }
   ],
   "review_hash_epoch": {
-    "impl:fn-4-sphere-parametrisation-of-ewald.1": 1
+    "impl:fn-4-sphere-parametrisation-of-ewald.1": 1,
+    "impl:fn-4-sphere-parametrisation-of-ewald.2": 1
   },
   "review_pending_rounds": {},
   "review_reservations": {},
   "review_transport_failures": {
-    "impl:fn-4-sphere-parametrisation-of-ewald.1": 0
+    "impl:fn-4-sphere-parametrisation-of-ewald.1": 0,
+    "impl:fn-4-sphere-parametrisation-of-ewald.2": 0
   },
   "spec_path": ".flow/specs/fn-4-sphere-parametrisation-of-ewald.md",
   "status": "open",
@@ -175,5 +236,5 @@
     "mergeBaseTracker": null,
     "url": null
   },
-  "updated_at": "2026-12-06T01:08:06.011796Z"
+  "updated_at": "2026-12-06T07:32:50.365433Z"
 }
