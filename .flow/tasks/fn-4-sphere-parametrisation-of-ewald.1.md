@@ -45,9 +45,26 @@ Replace the tangent-plane record and sampler with the Bragg-circle scheme in spe
 - [ ] Standalone: for isotropic mosaic 1′, 30′, 5°, 30° FWHM and backscatter 2θ ≥ 179°, the per-ki total Bragg cross-section from the C values matches NCrystal Python `crossSection` (same .ncmat-derived .lau, dir1/dir2, Δd/d small) within 1% (R9)
 
 ## Done summary
-TBD
+Replaced the Ewald tangent-plane record and sampler in Single_crystal_process with Bragg-circle sphere sampling.
+- |q| uses the old Δd/d Gaussian with a one-step fit of the circle-integral factor.
+- Where the |q| window reaches 2ki, or the fit is invalid, the |q| density is tabulated on 33 nodes instead (option B, user decision).
+- ψ is sampled on the Bragg circle with an NCrystal-style angular mosaic density.
+- |kf| = ki holds by construction.
 
+Added sphere_reference.py, which compiles a driver against the component's own SHARE functions and checks it against a brute-force sphere integral and against NCrystal.
+
+Measured: `python sphere_reference.py scv.c` (branch-built) returns rc=0.
+- All R3/R5 cases are within 0.09% of brute force. Backscatter at 179°, 179.9° and 180° is within 0.01%.
+- Total Bragg cross-section matches NCrystal (Al) to 0.9998–1.0000 for 1′, 30′, 300′ and 1800′ at 2θ = 90°, 179° and 179.9°.
+- |kf| = ki to ≤4.4e-16, and refl is continuous across 2ki = τ.
+
+Known limit (user decision b): mosaic_AB with one axis at the 1e-5 floor at 2θ = 179° comes out at 0.80 of brute force. It is reported, not counted in the 1% check.
+
+stage: impl-review - ran (claude, 2 rounds: NEEDS_WORK, fixed, then SHIP; same-family reviewer that could not run the script) (model: claude-opus-5-5)
+OVERRIDDEN: the floor case at 179° stays 20% low. The user accepted it as a known limit ("b").
+
+stage: plan-sync - skipped(config: planSync.enabled != true)
 ## Evidence
-- Commits:
-- Tests:
+- Commits: 3d8e7c3afa740336db00f35cae446226cc5fd132, 111990c4bc2017b379a1fb0ae1f3f850742b0273, 4765d12b6f9cb87357e8c6dcb4c9fc6bff2c52ef, 5e2f2311bd904a5724785a3af9dd081c18d069f4, 74e42065bf9562ccc8439ddbdd85e0b590b13bb4, a39202189ccde1c5e68a52ac0b01b928b4638e1c, f3f76b22cdda3cabcc24b9d6830fc2e5775cbb7c
+- Tests: python sphere_reference.py scv.c (branch-built, rc=0)
 - PRs:
