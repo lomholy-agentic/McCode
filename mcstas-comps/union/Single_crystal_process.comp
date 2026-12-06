@@ -122,6 +122,8 @@ SHARE
     // Bragg-circle chart in local coordinates: e = ki/|ki|, a = unit part of tau/|tau| normal to e, ap = e x a
     double e[3], a[3], ap[3];
     double r_mean, r_sig; // Gaussian of |q|, truncated at |q| = 2 ki
+    double r_lo, r_step;  // Grid of |q| from r_lo, used instead of the Gaussian when r_step > 0
+    double r_ln_f[33];    // ln of the |q| density on the grid (odd count for Simpson), up to a constant
   };
 
   struct hkl_info_struct_union {
@@ -228,6 +230,15 @@ SHARE
     if (perp2 > 0)
       m_phi = (m2t * qy * qy + m3t * qz * qz) / perp2;
     return -x * x * m_phi;
+  }
+
+  // Integral over a unit interval of exp of the line from ln_a to ln_b
+  double
+  sc_bin_mass (double ln_a, double ln_b) {
+    double slope = ln_b - ln_a;
+    if (!(fabs (slope) >= 1e-6))
+      return exp (0.5 * (ln_a + ln_b));
+    return (exp (ln_b) - exp (ln_a)) / slope;
   }
 
   // Number of trapezoid points for the circle integral at |q| = r, or 0 for Laplace's method in psi.
@@ -880,6 +891,50 @@ SHARE
           ln_int = -m1 * (2 * ki - L[i].tau) * (2 * ki - L[i].tau) + g0 + g1 * d_edge + 0.5 * g2 * d_edge * d_edge - 0.5 * log (2 * prec)
                    + log ((1 - 1 / z2 + 3 / (z2 * z2)) / z_trunc);
         }
+        // Near the 2 ki edge, or where the fit fails, the |q| density is not Gaussian. ln of it is then tabulated on a grid over
+        // the fit window (the delta_d_d window for a failed fit), refl is its integral, and |q| is drawn from the grid with ln
+        // linear between nodes.
+        T[j].r_step = 0;
+        int fit_valid = isfinite (xsect_factor * exp (ln_int) / L[i].norm3d);
+        if (!fit_valid || 2 * ki - r_mean < 5 * T[j].r_sig) {
+          double r_lo = L[i].tau - 5 / sqrt (2 * m1), r_hi = L[i].tau + 5 / sqrt (2 * m1);
+          if (fit_valid) {
+            r_lo = r_mean - 6 * T[j].r_sig;
+            r_hi = r_mean + 6 * T[j].r_sig;
+            // A mean far beyond 2 ki leaves a tail of width r_sig / z_trunc below the edge
+            if (z_trunc > 1 && r_lo > 2 * ki - 12 * T[j].r_sig / z_trunc)
+              r_lo = 2 * ki - 12 * T[j].r_sig / z_trunc;
+          }
+          if (r_lo < 0)
+            r_lo = 0;
+          if (r_hi > 2 * ki)
+            r_hi = 2 * ki;
+          int i_node, n_node = sizeof (T[j].r_ln_f) / sizeof (T[j].r_ln_f[0]);
+          double ln_max = 0;
+          ln_int = log (0.0);
+          if (r_hi > r_lo) {
+            T[j].r_lo = r_lo;
+            T[j].r_step = (r_hi - r_lo) / (n_node - 1);
+            for (i_node = 0; i_node < n_node; i_node++) {
+              double r_node = r_lo + i_node * T[j].r_step;
+              int n_psi = sc_circle_n_psi (r_node, ki, e, a, ap, m2t, m3t);
+              T[j].r_ln_f[i_node] = -m1 * (r_node - L[i].tau) * (r_node - L[i].tau) + log (r_node)
+                                    + sc_circle_lnZ (r_node, ki, e, a, ap, m2t, m3t, n_psi, &psi_mean, &psi_sig, &f_max);
+              if (i_node == 0 || T[j].r_ln_f[i_node] > ln_max)
+                ln_max = T[j].r_ln_f[i_node];
+            }
+            // Simpson rule
+            double sum = 0;
+            for (i_node = 0; i_node < n_node; i_node++) {
+              T[j].r_ln_f[i_node] -= ln_max;
+              double simpson_weight = 2 + 2 * (i_node % 2);
+              if (i_node == 0 || i_node == n_node - 1)
+                simpson_weight = 1;
+              sum += simpson_weight * exp (T[j].r_ln_f[i_node]);
+            }
+            ln_int = ln_max + log (sum * T[j].r_step / 3);
+          }
+        }
         T[j].refl = xsect_factor * exp (ln_int) / L[i].norm3d; /* intensity of that Bragg */
         *coh_refl += T[j].refl;                                 /* total scatterable intensity */
         T[j].xsect = T[j].refl * L[i].F2;
@@ -1088,22 +1143,44 @@ SHARE
       j = hkl_info->tau_count - 1;
     }
     i = T[j].index;
-    // (8). Pick |q| from its Gaussian truncated to (0, 2 ki], then psi on the Bragg circle.
+    // (8). Pick |q| from its bins or its Gaussian truncated to (0, 2 ki], then psi on the Bragg circle.
     double r;
     double z_trunc = (T[j].r_mean - 2 * ki) / T[j].r_sig;
-    do {
-      if (z_trunc <= 0)
-        r = T[j].r_mean + T[j].r_sig * randnorm ();
-      else {
-        // Normal tail beyond z_trunc by rejection from a shifted exponential (Robert 1995)
-        double rate = 0.5 * (z_trunc + sqrt (z_trunc * z_trunc + 4));
-        double z_tail;
-        do {
-          z_tail = z_trunc - log (rand01 ()) / rate;
-        } while (rand01 () > exp (-0.5 * (z_tail - rate) * (z_tail - rate)));
-        r = T[j].r_mean - T[j].r_sig * z_tail;
+    if (T[j].r_step > 0) {
+      int i_node, n_node = sizeof (T[j].r_ln_f) / sizeof (T[j].r_ln_f[0]);
+      double mass_total = 0, mass_sum = 0, u;
+      for (i_node = 0; i_node < n_node - 1; i_node++)
+        mass_total += sc_bin_mass (T[j].r_ln_f[i_node], T[j].r_ln_f[i_node + 1]);
+      u = rand01 () * mass_total;
+      for (i_node = 0; i_node < n_node - 2; i_node++) {
+        mass_sum += sc_bin_mass (T[j].r_ln_f[i_node], T[j].r_ln_f[i_node + 1]);
+        if (mass_sum >= u)
+          break;
       }
-    } while (!(r > 0 && r <= 2 * ki));
+      // Inverse of the cumulative of exp(slope x) on the bin, x in [0, 1]
+      double slope = T[j].r_ln_f[i_node + 1] - T[j].r_ln_f[i_node], x;
+      u = rand01 ();
+      if (!(fabs (slope) >= 1e-6))
+        x = u;
+      else if (slope > 0)
+        x = 1 + log (u + (1 - u) * exp (-slope)) / slope;
+      else
+        x = log1p (u * expm1 (slope)) / slope;
+      r = T[j].r_lo + (i_node + x) * T[j].r_step;
+    } else
+      do {
+        if (z_trunc <= 0)
+          r = T[j].r_mean + T[j].r_sig * randnorm ();
+        else {
+          // Normal tail beyond z_trunc by rejection from a shifted exponential (Robert 1995)
+          double rate = 0.5 * (z_trunc + sqrt (z_trunc * z_trunc + 4));
+          double z_tail;
+          do {
+            z_tail = z_trunc - log (rand01 ()) / rate;
+          } while (rand01 () > exp (-0.5 * (z_tail - rate) * (z_tail - rate)));
+          r = T[j].r_mean - T[j].r_sig * z_tail;
+        }
+      } while (!(r > 0 && r <= 2 * ki));
 
     double m2t = L[i].tau * L[i].tau * L[i].m2;
     double m3t = L[i].tau * L[i].tau * L[i].m3;
