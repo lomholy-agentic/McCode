@@ -145,21 +145,27 @@ def brute_refl(kv, tau, dd, mos, sig2a, sig3a, V0=100.0):
         return -x * x * w
 
     def quad_peaked(fun, lo, hi, n, epsrel):
-        """ln of the integral of exp(fun) over [lo, hi]; breakpoints at the peak and multiples of its width."""
+        """ln of the integral of exp(fun) over [lo, hi]; breakpoints at each local peak and multiples of its width."""
         grid = np.linspace(lo, hi, n)
-        k = int(np.argmax(fun(grid)))
-        res = optimize.minimize_scalar(lambda t: -float(fun(np.array([t]))[0]), method="bounded",
-                                       bounds=(grid[max(k - 1, 0)], grid[min(k + 1, n - 1)]), options={"xatol": 1e-15})
-        pk, f_pk = res.x, -res.fun
-        width = grid[1] - grid[0]
-        for _ in range(6):
-            h = width / 10
-            f = fun(np.array([pk - h, pk, pk + h]))
-            curv = (f[0] - 2 * f[1] + f[2]) / h**2
-            width = 1 / np.sqrt(-curv) if curv < 0 else hi - lo
-        pts = [p for p in pk + width * np.array([-30, -10, -3, -1, 0, 1, 3, 10, 30]) if lo < p < hi]
-        val = integrate.quad(lambda t: np.exp(float(fun(np.array([t]))[0]) - f_pk), lo, hi, points=pts,
-                             epsabs=0, epsrel=epsrel, limit=1000)[0]
+        vals = fun(grid)
+        is_max = np.r_[vals[0] > vals[1], (vals[1:-1] >= vals[:-2]) & (vals[1:-1] > vals[2:]), vals[-1] >= vals[-2]]
+        peaks = [k for k in np.flatnonzero(is_max) if vals[k] > vals.max() - 50]
+        peaks = sorted(peaks, key=lambda k: -vals[k])[:8] or [int(np.argmax(vals))]
+        pts, f_pk = [], -np.inf
+        for k in peaks:
+            res = optimize.minimize_scalar(lambda t: -float(fun(np.array([t]))[0]), method="bounded",
+                                           bounds=(grid[max(k - 1, 0)], grid[min(k + 1, n - 1)]), options={"xatol": 1e-15})
+            pk = res.x
+            f_pk = max(f_pk, -res.fun)
+            width = grid[1] - grid[0]
+            for _ in range(6):
+                h = width / 10
+                f = fun(np.array([pk - h, pk, pk + h]))
+                curv = (f[0] - 2 * f[1] + f[2]) / h**2
+                width = 1 / np.sqrt(-curv) if curv < 0 else hi - lo
+            pts += [p for p in pk + width * np.array([-30, -10, -3, -1, 0, 1, 3, 10, 30]) if lo < p < hi]
+        val = integrate.quad(lambda t: np.exp(float(fun(np.array([t]))[0]) - f_pk), lo, hi, points=sorted(set(pts)),
+                             epsabs=0, epsrel=epsrel, limit=2000)[0]
         return np.log(val) + f_pk
 
     def ln_f(r_arr):
@@ -196,6 +202,7 @@ CASES = [
     ("iso 3 deg", kvec(2.0, 3.5), 3.5, 1e-4, 180, 0, 0),
     ("aniso 1/0.2 deg", kvec(2.0, 2.5, diff=0.01), 2.5, 1e-4, -1, D(1.0), D(0.2)),
     ("mosaic_AB floor", kvec(2.0, 2.5, diff=0.005), 2.5, 1e-4, -1, D(1.0), 1e-5 / 2.5),
+    ("mosaic_AB floor, 179 deg", kvec(2.0, bragg_tau(2.0, 179)), bragg_tau(2.0, 179), 1e-4, -1, D(1.0), 1e-5 / 4),
     ("near-perfect off Bragg", kvec(2.0, 2.5, diff=2e-3), 2.5, 1e-3, 0.6, 0, 0),
     ("2th 2 deg", kvec(4.0, bragg_tau(4.0, 2)), bragg_tau(4.0, 2), 1e-3, 30, 0, 0),
     ("2th 11 deg", kvec(4.0, bragg_tau(4.0, 11)), bragg_tau(4.0, 11), 1e-4, 60, 0, 0),
@@ -227,14 +234,16 @@ def build(gen_c, tmp):
 
 def part1(exe):
     print(f"{'case':24s} {'C refl':>12s} {'brute':>12s} {'ratio':>8s} {'max||kf|/ki-1|':>15s} {'bad':>4s}")
-    worst = 0
+    worst, failed = 0, False
     for lab, kv, tau, dd, mos, s2, s3 in CASES:
         out = run_driver(exe, "refl " + " ".join(f"{float(v):.17g}" for v in (*kv, tau, dd, mos, s2, s3)) + " 20000\n")[0].split()
         c_refl, err, bad = float(out[0]), float(out[3]), int(out[4])
         ref = brute_refl(kv, tau, dd, mos, s2, s3)
         worst = max(worst, abs(c_refl / ref - 1))
+        failed = failed or bad > 0 or not err <= 1e-12
         print(f"{lab:24s} {c_refl:12.6g} {ref:12.6g} {c_refl / ref:8.4f} {err:15.2e} {bad:4d}")
     print(f"largest |ratio - 1| = {worst:.4f}")
+    failed = failed or not worst <= 0.01
     # Continuity of refl in ki across 2 ki = tau (exact backscatter, 1 deg mosaic)
     tau = 4.0
     kis = tau / 2 * (1 + np.linspace(-3e-4, 3e-4, 13))
@@ -243,6 +252,7 @@ def part1(exe):
     print("refl across 2 ki = tau (ki/(tau/2) - 1, refl):")
     for k, r in zip(kis, refl):
         print(f"  {k / (tau / 2) - 1:+.1e} {r:.6g}")
+    return failed or not np.all(np.isfinite(refl))
 
 
 def part2(exe, tmp):
@@ -254,6 +264,7 @@ def part2(exe, tmp):
     dirs = "dir1=@crys_hkl:1,0,0@lab:0,1,0;dir2=@crys_hkl:0,1,0@lab:0,0,1"
     info = NC.createInfo("stdlib::Al_sg225.ncmat")
     n_density = info.factor_macroscopic_xs  # barn/atom -> 1/cm
+    failed = False
     print(f"{'mosaic':>10s} {'2theta':>8s} {'C [1/m]':>12s} {'NCrystal':>12s} {'ratio':>8s}")
     # ki on the Bragg condition of (111) at the given 2theta
     d111 = 4.04958 / np.sqrt(3)
@@ -274,6 +285,8 @@ def part2(exe, tmp):
             xs = sc.crossSection(NC.wl2ekin(lam), tuple(k_dir))
             nc_xs = xs * n_density * 100  # 1/cm -> 1/m
             print(f"{mos:>8g}' {two_theta:8.1f} {c_xs:12.6g} {nc_xs:12.6g} {c_xs / nc_xs:8.4f}")
+            failed = failed or not abs(c_xs / nc_xs - 1) <= 0.01
+    return failed
 
 
 def main():
@@ -281,8 +294,10 @@ def main():
         sys.exit(__doc__)
     with tempfile.TemporaryDirectory() as tmp:
         exe = build(sys.argv[1], tmp)
-        part1(exe)
-        part2(exe, tmp)
+        failed = part1(exe)
+        failed = part2(exe, tmp) or failed
+    if failed:
+        sys.exit("FAILED: a value is off by more than 1% or not finite")
 
 
 if __name__ == "__main__":

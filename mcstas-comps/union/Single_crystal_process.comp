@@ -230,34 +230,61 @@ SHARE
     return -x * x * m_phi;
   }
 
-  // Log of the integral over psi of the mosaic density on the Bragg circle |q| = r.
-  // A peak narrower than 0.1 rad in psi is integrated by Laplace's method (Newton steps from psi = 0, the closest
-  // approach to tau for isotropic mosaic) and its Gaussian is returned in psi_mean, psi_sig. Otherwise a periodic
-  // trapezoid is used, psi_sig is 0 and f_max is the largest exponent on the grid.
+  // Number of trapezoid points for the circle integral at |q| = r, or 0 for Laplace's method in psi.
+  // Laplace is used for a peak at psi = 0 narrower than 0.1 rad (the closest approach to tau). With anisotropic mosaic a
+  // small circle (angular radius s below 5 times the wide mosaic width) can cross the narrow mosaic ridge twice; it gets
+  // the trapezoid with a step below the narrow width.
+  int
+  sc_circle_n_psi (double r, double ki, double* e, double* a, double* ap, double m2t, double m3t) {
+    double h = 1e-3;
+    double c = r / (2 * ki);
+    if (c > 1)
+      c = 1;
+    double s = sqrt (1 - c * c);
+    double sig_wide = 1 / sqrt (2 * m2t), sig_narrow = 1 / sqrt (2 * m3t);
+    if (m3t < m2t) {
+      sig_wide = sig_narrow;
+      sig_narrow = 1 / sqrt (2 * m2t);
+    }
+    if (m2t != m3t && s < 5 * sig_wide && 4 * PI * s / sig_narrow > 128)
+      return (int)(4 * PI * s / sig_narrow) + 1;
+    double f2 = (sc_mosaic_exponent (r, ki, e, a, ap, m2t, m3t, h) - 2 * sc_mosaic_exponent (r, ki, e, a, ap, m2t, m3t, 0)
+                 + sc_mosaic_exponent (r, ki, e, a, ap, m2t, m3t, -h))
+                / (h * h);
+    if (f2 < -100)
+      return 0;
+    return 128;
+  }
+
+  // Log of the integral over psi of the mosaic density on the Bragg circle |q| = r, by the method n_psi from
+  // sc_circle_n_psi. Laplace's method (Newton steps from psi = 0) returns the Gaussian of the peak in psi_mean, psi_sig.
+  // The periodic trapezoid with n_psi points sets psi_sig = 0 and f_max to the largest exponent on the grid.
   double
-  sc_circle_lnZ (double r, double ki, double* e, double* a, double* ap, double m2t, double m3t, double* psi_mean, double* psi_sig, double* f_max) {
+  sc_circle_lnZ (double r, double ki, double* e, double* a, double* ap, double m2t, double m3t, int n_psi, double* psi_mean, double* psi_sig,
+                 double* f_max) {
     double h = 1e-3, psi_c = 0, f0 = 0, f1 = 0, f2 = 0;
-    int i_newton, i_psi, n_psi = 128, laplace = 1;
+    int i_newton, i_psi;
     *psi_mean = 0;
     *psi_sig = 0;
-    for (i_newton = 0; i_newton < 10; i_newton++) {
-      double f_plus = sc_mosaic_exponent (r, ki, e, a, ap, m2t, m3t, psi_c + h);
-      double f_minus = sc_mosaic_exponent (r, ki, e, a, ap, m2t, m3t, psi_c - h);
-      f0 = sc_mosaic_exponent (r, ki, e, a, ap, m2t, m3t, psi_c);
-      f1 = (f_plus - f_minus) / (2 * h);
-      f2 = (f_plus - 2 * f0 + f_minus) / (h * h);
-      if (!(f2 < -100)) {
-        laplace = 0;
-        break;
+    if (n_psi == 0) {
+      for (i_newton = 0; i_newton < 10; i_newton++) {
+        double f_plus = sc_mosaic_exponent (r, ki, e, a, ap, m2t, m3t, psi_c + h);
+        double f_minus = sc_mosaic_exponent (r, ki, e, a, ap, m2t, m3t, psi_c - h);
+        f0 = sc_mosaic_exponent (r, ki, e, a, ap, m2t, m3t, psi_c);
+        f1 = (f_plus - f_minus) / (2 * h);
+        f2 = (f_plus - 2 * f0 + f_minus) / (h * h);
+        if (!(f2 < 0))
+          break;
+        psi_c -= f1 / f2;
+        if (fabs (f1 / f2) < 1e-3 / sqrt (-f2))
+          break;
       }
-      psi_c -= f1 / f2;
-      if (fabs (f1 / f2) < 1e-3 / sqrt (-f2))
-        break;
-    }
-    if (laplace) {
-      *psi_mean = psi_c;
-      *psi_sig = 1 / sqrt (-f2);
-      return f0 - f1 * f1 / (2 * f2) + 0.5 * log (2 * PI / (-f2));
+      if (f2 < 0) {
+        *psi_mean = psi_c;
+        *psi_sig = 1 / sqrt (-f2);
+        return f0 - f1 * f1 / (2 * f2) + 0.5 * log (2 * PI / (-f2));
+      }
+      n_psi = 128;
     }
     double sum = 0;
     for (i_psi = 0; i_psi < n_psi; i_psi++) {
@@ -817,10 +844,12 @@ SHARE
           double r_step = 0;
           if (r0 + h > 2 * ki)
             r_step = -h;
+          // One circle-integral method for the whole stencil, so that g is smooth across it
+          int n_psi = sc_circle_n_psi (r0 + r_step, ki, e, a, ap, m2t, m3t);
           double g_fd[3];
           for (i_fd = 0; i_fd < 3; i_fd++) {
             double r_fd = r0 + (i_fd - 1) * h + r_step;
-            g_fd[i_fd] = log (r_fd) + sc_circle_lnZ (r_fd, ki, e, a, ap, m2t, m3t, &psi_mean, &psi_sig, &f_max);
+            g_fd[i_fd] = log (r_fd) + sc_circle_lnZ (r_fd, ki, e, a, ap, m2t, m3t, n_psi, &psi_mean, &psi_sig, &f_max);
           }
           g2 = (g_fd[2] - 2 * g_fd[1] + g_fd[0]) / (h * h);
           if (r_step == 0) {
@@ -830,6 +859,9 @@ SHARE
             g0 = g_fd[2];
             g1 = (3 * g_fd[2] - 4 * g_fd[1] + g_fd[0]) / (2 * h);
           }
+          // ln(r Z) is concave in r; a numerically convex g2 would make prec non-positive
+          if (!(g2 < 0))
+            g2 = 0;
           prec = m1 - g2 / 2;
           r_mean = r0 + (2 * m1 * (L[i].tau - r0) + g1) / (2 * prec);
         }
@@ -1076,7 +1108,8 @@ SHARE
     double m2t = L[i].tau * L[i].tau * L[i].m2;
     double m3t = L[i].tau * L[i].tau * L[i].m3;
     double psi, psi_mean, psi_sig, f_max;
-    sc_circle_lnZ (r, ki, T[j].e, T[j].a, T[j].ap, m2t, m3t, &psi_mean, &psi_sig, &f_max);
+    int n_psi = sc_circle_n_psi (r, ki, T[j].e, T[j].a, T[j].ap, m2t, m3t);
+    sc_circle_lnZ (r, ki, T[j].e, T[j].a, T[j].ap, m2t, m3t, n_psi, &psi_mean, &psi_sig, &f_max);
     if (psi_sig > 0)
       psi = psi_mean + psi_sig * randnorm ();
     else {
