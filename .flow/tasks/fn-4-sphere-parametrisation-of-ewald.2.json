@@ -1,0 +1,16 @@
+{
+  "assignee": null,
+  "claim_note": "",
+  "claimed_at": null,
+  "created_at": "2026-12-05T23:53:26.806422Z",
+  "depends_on": [
+    "fn-4-sphere-parametrisation-of-ewald.1"
+  ],
+  "id": "fn-4-sphere-parametrisation-of-ewald.2",
+  "priority": null,
+  "spec": "fn-4-sphere-parametrisation-of-ewald",
+  "spec_path": ".flow/tasks/fn-4-sphere-parametrisation-of-ewald.2.md",
+  "status": "todo",
+  "title": "Remove powder mode; McStas validation of sphere sampling",
+  "updated_at": "2026-12-05T23:53:26.806422Z"
+}
