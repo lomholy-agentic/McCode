@@ -197,12 +197,20 @@ function( _mcext_cache out_var label url sha256 origin )
     endif()
     set( source "${cached}.download" )
     message( STATUS "  ${label}: downloading ${url}" )
-    file( DOWNLOAD "${url}" "${source}"
-          TIMEOUT ${MCCODE_EXTERNALS_TIMEOUT}
-          TLS_VERIFY ON
-          STATUS status
-          LOG log )
-    list( GET status 0 code )
+    # A failed download is tried again after each of these delays [s]
+    foreach ( delay 5 15 45 0 )
+      file( DOWNLOAD "${url}" "${source}"
+            TIMEOUT ${MCCODE_EXTERNALS_TIMEOUT}
+            TLS_VERIFY ON
+            STATUS status
+            LOG log )
+      list( GET status 0 code )
+      if ( code EQUAL 0 OR delay EQUAL 0 )
+        break()
+      endif()
+      message( STATUS "  ${label}: download failed (${status}), retrying in ${delay} s" )
+      execute_process( COMMAND "${CMAKE_COMMAND}" -E sleep ${delay} )
+    endforeach()
     if ( NOT code EQUAL 0 )
       list( GET status 1 reason )
       file( REMOVE "${source}" )
